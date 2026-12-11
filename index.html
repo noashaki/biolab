@@ -1,0 +1,1453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mitosis Explorer — Interactive Cell Division Animation</title>
+  <style>
+    :root {
+      --background: #0b0f19;
+      --card: #131a2a;
+      --border: #253047;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --primary: #38bdf8;
+      --primary-foreground: #082f49;
+      --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0;
+      --success: #34d399;
+      --error: #fb7185;
+    }
+    html.light {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --border: #dbe3ee;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --primary: #0284c7;
+      --primary-foreground: #ffffff;
+      --secondary: #e2e8f0;
+      --secondary-foreground: #1e293b;
+      --success: #059669;
+      --error: #e11d48;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .container {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 16px 20px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--muted-foreground);
+    }
+    .badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 10px;
+      border-radius: 9999px;
+      background: var(--secondary);
+      color: var(--secondary-foreground);
+      border: 1px solid var(--border);
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .btn {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+      transition: border-color 0.15s, opacity 0.15s, background 0.15s;
+    }
+    .btn:hover { border-color: var(--primary); }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-primary:hover { opacity: 0.9; }
+    .phase-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      white-space: nowrap;
+    }
+    .phase-pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted-foreground);
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .phase-pill:hover {
+      color: var(--foreground);
+      border-color: var(--primary);
+    }
+    .phase-pill[data-active="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .pmat-letter {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      text-decoration-thickness: 2px;
+      font-weight: 800;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .controls {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .right-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+    }
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted-foreground);
+      cursor: pointer;
+      user-select: none;
+    }
+    .speed-group {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--background);
+    }
+    .speed-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted-foreground);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 9px;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: var(--border);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: var(--primary);
+      margin-top: -5px;
+      border: 2px solid var(--card);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    }
+    input[type="range"]::-moz-range-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: var(--border);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: var(--primary);
+      border: 2px solid var(--card);
+    }
+    .timeline-labels {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      font-size: 12px;
+      color: var(--muted-foreground);
+      text-align: center;
+      user-select: none;
+    }
+    .info-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 760px) {
+      .info-grid { grid-template-columns: 1fr; }
+      .timeline-labels { font-size: 11px; }
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .stage-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 9999px;
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .stage-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .summary {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: var(--foreground);
+    }
+    .bullets {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--muted-foreground);
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .tracker-heading {
+      margin: 0 0 10px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted-foreground);
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .stat-box {
+      padding: 10px;
+      border-radius: 8px;
+      background: var(--background);
+      border: 1px solid var(--border);
+    }
+    .stat-label {
+      font-size: 12px;
+      color: var(--muted-foreground);
+    }
+    .stat-val {
+      font-size: 14px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+    .legend {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted-foreground);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .legend-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .hidden { display: none; }
+    .quiz-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 760px) {
+      .quiz-grid { grid-template-columns: 1fr; }
+    }
+    .quiz-card {
+      padding: 12px;
+      border-radius: 8px;
+      background: var(--background);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .quiz-q {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .quiz-opts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    @media (max-width: 480px) {
+      .quiz-opts { grid-template-columns: 1fr; }
+    }
+    .quiz-opt {
+      text-align: left;
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+    }
+    .quiz-opt:hover { border-color: var(--primary); }
+    .quiz-opt.correct {
+      border-color: var(--success);
+      color: var(--success);
+      font-weight: 700;
+    }
+    .quiz-opt.wrong {
+      border-color: var(--error);
+      color: var(--error);
+    }
+    .quiz-opt.dimmed {
+      color: var(--muted-foreground);
+      opacity: 0.65;
+    }
+    .quiz-feedback {
+      margin: 0;
+      font-size: 12px;
+    }
+    .quiz-feedback.ok { color: var(--success); }
+    .quiz-feedback.no { color: var(--error); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="title-row">
+          <h1>Mitosis Explorer</h1>
+          <span class="badge">High School Biology</span>
+        </div>
+        <p class="subtitle">
+          How one parent cell divides into two genetically identical diploid daughter cells (model cell: <strong>2n = 4</strong>; humans have 2n = 46).
+        </p>
+      </div>
+      <div class="header-actions">
+        <button id="themeToggleBtn" type="button" class="btn">☀ Light</button>
+        <button id="quizToggleBtn" type="button" class="btn">Quick Quiz (5)</button>
+      </div>
+    </header>
+
+    <nav aria-label="Mitosis Stages" class="phase-nav">
+      <button class="phase-pill" data-phase="0" data-active="true">1. Interphase</button>
+      <button class="phase-pill" data-phase="1" data-active="false">2. <span class="pmat-letter">P</span>rophase</button>
+      <button class="phase-pill" data-phase="2" data-active="false">3. <span class="pmat-letter">M</span>etaphase</button>
+      <button class="phase-pill" data-phase="3" data-active="false">4. <span class="pmat-letter">A</span>naphase</button>
+      <button class="phase-pill" data-phase="4" data-active="false">5. <span class="pmat-letter">T</span>elophase</button>
+      <button class="phase-pill" data-phase="5" data-active="false">6. Cytokinesis</button>
+    </nav>
+
+    <section class="card">
+      <canvas id="mitosisCanvas" width="800" height="440"></canvas>
+      <div class="controls">
+        <div class="controls-row">
+          <div class="btn-group">
+            <button id="playPauseBtn" type="button" class="btn btn-primary">
+              <span id="playIcon">⏸</span>
+              <span id="playLabel">Pause</span>
+            </button>
+            <button id="prevBtn" type="button" class="btn">← Prev</button>
+            <button id="nextBtn" type="button" class="btn">Next →</button>
+            <button id="restartBtn" type="button" class="btn">↺ Reset</button>
+          </div>
+          <div class="right-controls">
+            <label class="toggle-label">
+              <input id="labelsToggle" type="checkbox" checked />
+              <span>Labels</span>
+            </label>
+            <div class="speed-group">
+              <button type="button" class="speed-btn" data-speed="0.5">0.5×</button>
+              <button type="button" class="speed-btn" data-speed="1">1×</button>
+              <button type="button" class="speed-btn" data-speed="1.75">1.75×</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <input id="timelineSlider" type="range" min="0" max="600" value="0" aria-label="Mitosis timeline scrubber" />
+          <div class="timeline-labels">
+            <span>Interphase</span>
+            <span>Prophase</span>
+            <span>Metaphase</span>
+            <span>Anaphase</span>
+            <span>Telophase</span>
+            <span>Cytokinesis</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="info-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="title-row">
+            <span id="stageBadge" class="stage-pill">Stage 1 of 6</span>
+            <h2 id="stageTitle" class="stage-title">Interphase (Late G₂)</h2>
+          </div>
+          <span id="mnemonicPill" class="badge">Prep before PMAT</span>
+        </div>
+        <p id="stageSummary" class="summary"></p>
+        <ul id="stageBullets" class="bullets"></ul>
+      </div>
+
+      <div class="panel">
+        <h3 class="tracker-heading">Live Cell Tracker</h3>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">Cells</div>
+            <div id="statCells" class="stat-val">1</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Chromosomes</div>
+            <div id="statChromosomes" class="stat-val">4 (2n)</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">DNA Form</div>
+            <div id="statDNA" class="stat-val">Loose Chromatin</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Nucleus</div>
+            <div id="statNucleus" class="stat-val">1 Intact</div>
+          </div>
+        </div>
+
+        <div class="legend">
+          <div><strong>Homologous Pairs (2n = 4)</strong></div>
+          <div class="legend-items">
+            <span><span class="dot" style="background:#0ea5e9"></span>Pair 1A</span>
+            <span><span class="dot" style="background:#f43f5e"></span>Pair 1B</span>
+            <span><span class="dot" style="background:#f59e0b"></span>Pair 2A</span>
+            <span><span class="dot" style="background:#a855f7"></span>Pair 2B</span>
+          </div>
+          <div>Mnemonic: <strong style="color:var(--foreground)">P</strong>ack · <strong style="color:var(--foreground)">M</strong>iddle · <strong style="color:var(--foreground)">A</strong>part · <strong style="color:var(--foreground)">T</strong>wo</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="quizPanel" class="panel hidden">
+      <div class="panel-header" style="padding-bottom:10px; border-bottom:1px solid var(--border); margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0; font-size:15px;">Check Your Understanding</h3>
+          <p style="margin:2px 0 0; font-size:12px; color:var(--muted-foreground);">Test yourself on the stages of mitosis.</p>
+        </div>
+        <div class="header-actions">
+          <span id="quizScore" class="badge">0 / 5 answered</span>
+          <button id="quizResetBtn" type="button" class="btn">Reset Quiz</button>
+        </div>
+      </div>
+      <div id="quizList" class="quiz-grid"></div>
+    </section>
+  </div>
+
+  <script>
+    const STAGES = [
+      {
+        name: 'Interphase (Late G₂)',
+        mnemonic: 'Prep before PMAT',
+        summary: 'Before mitosis even starts, the cell grows and duplicates all of its DNA during S phase. By late Interphase, every chromosome is already copied, though the DNA is still unwound like loose yarn (chromatin).',
+        bullets: [
+          'Nuclear envelope is intact and protects the uncoiled chromatin inside.',
+          'Each chromosome now consists of two identical DNA copies, ready to pack up.',
+          'The centrosome has duplicated so the cell has two microtubule organizing centers.'
+        ],
+        stats: { cells: '1', chromosomes: '4 (2n)', dna: 'Loose Chromatin', nucleus: '1 Intact' }
+      },
+      {
+        name: 'Prophase',
+        mnemonic: 'P = Pack & Prepare',
+        summary: 'Mitosis begins! Loose chromatin coils tightly into visible X-shaped chromosomes so DNA can be moved safely without tangling. Meanwhile, the nuclear envelope dissolves.',
+        bullets: [
+          'Each X-shaped chromosome is made of two identical sister chromatids joined at a centromere.',
+          'Centrosomes migrate toward opposite poles of the cell.',
+          'Spindle fibers (microtubules) grow outward, and the nuclear envelope breaks down.'
+        ],
+        stats: { cells: '1', chromosomes: '4 X-shaped', dna: 'Condensed (8 chromatids)', nucleus: 'Breaking Down' }
+      },
+      {
+        name: 'Metaphase',
+        mnemonic: 'M = Middle',
+        summary: 'Spindle fibers attach to the kinetochores at each chromosome’s centromere and tug all four chromosomes into a neat single-file line along the cell’s equator (the metaphase plate).',
+        bullets: [
+          'Every chromosome lines up down the middle so both sides will get an exact copy.',
+          'The spindle checkpoint pauses here until every kinetochore is properly attached.',
+          'Balanced tension from both poles holds the chromosomes in place.'
+        ],
+        stats: { cells: '1', chromosomes: '4 at Equator', dna: 'Aligned (8 chromatids)', nucleus: 'Absent' }
+      },
+      {
+        name: 'Anaphase',
+        mnemonic: 'A = Apart',
+        summary: 'The glue holding sister chromatids together splits! Kinetochore spindle fibers shorten and pull identical daughter chromosomes toward opposite ends of the cell.',
+        bullets: [
+          'Once separated, each sister chromatid is now considered its own individual chromosome.',
+          'Chromosomes bend into V-shapes as their centromeres lead through the cytoplasm.',
+          'Polar spindle fibers push against each other, stretching the cell into an oval.'
+        ],
+        stats: { cells: '1 (Elongating)', chromosomes: '8 moving apart', dna: '4 left · 4 right', nucleus: 'Absent' }
+      },
+      {
+        name: 'Telophase',
+        mnemonic: 'T = Two Nuclei',
+        summary: 'Two complete sets of chromosomes arrive at opposite poles. Essentially the reverse of Prophase: chromosomes unwind back into chromatin and two new nuclei form.',
+        bullets: [
+          'New nuclear envelopes reassemble around each set of 4 chromosomes.',
+          'Spindle fibers disassemble and nucleoli reappear inside both nuclei.',
+          'The plasma membrane begins pinching inward at the middle (cleavage furrow).'
+        ],
+        stats: { cells: '1 (Pinching)', chromosomes: '4 per nucleus', dna: 'Decondensing', nucleus: '2 Reforming' }
+      },
+      {
+        name: 'Cytokinesis',
+        mnemonic: 'C = Cut in Two',
+        summary: 'The cytoplasm finishes dividing! In animal cells, a contractile ring of actin filaments tightens like a drawstring until the cell pinches completely into two separate daughter cells.',
+        bullets: [
+          'Produces two genetically identical diploid daughter cells (2n = 4 in our model).',
+          'Each daughter cell has its own nucleus, organelles, and centrosome.',
+          'Plant cells do this differently: they build a rigid cell plate down the middle instead.'
+        ],
+        stats: { cells: '2 Identical', chromosomes: '4 each (2n)', dna: 'Loose Chromatin', nucleus: '2 Intact' }
+      }
+    ];
+
+    const CHROMOSOMES = [
+      { id: 0, color: '#0ea5e9', lightColor: '#38bdf8', arm: 25, metaY: 136, proX: 365, proY: 175, proRot: -0.45, seed: 1.1 },
+      { id: 1, color: '#f43f5e', lightColor: '#fb7185', arm: 25, metaY: 198, proX: 432, proY: 192, proRot: 0.62, seed: 2.4 },
+      { id: 2, color: '#f59e0b', lightColor: '#fbbf24', arm: 17, metaY: 256, proX: 374, proY: 258, proRot: 0.85, seed: 3.7 },
+      { id: 3, color: '#a855f7', lightColor: '#c084fc', arm: 17, metaY: 308, proX: 428, proY: 268, proRot: -0.75, seed: 5.0 }
+    ];
+
+    const QUIZ = [
+      {
+        q: 'During which phase do chromosomes line up along the equator (middle) of the cell?',
+        options: ['Prophase', 'Metaphase', 'Anaphase', 'Telophase'],
+        answer: 1,
+        why: 'M = Middle! In Metaphase, spindle fibers align all chromosomes along the metaphase plate.'
+      },
+      {
+        q: 'When are sister chromatids pulled apart toward opposite poles?',
+        options: ['Interphase', 'Prophase', 'Anaphase', 'Cytokinesis'],
+        answer: 2,
+        why: 'A = Apart! Centromeres divide in Anaphase so identical daughter chromosomes move to opposite poles.'
+      },
+      {
+        q: 'If a parent cell has 2n = 46 chromosomes, how many chromosomes does each daughter cell have after mitosis?',
+        options: ['23 chromosomes', '46 chromosomes', '92 chromosomes', '4 chromosomes'],
+        answer: 1,
+        why: 'Mitosis produces two genetically identical diploid daughter cells, each with the full 46 chromosomes.'
+      },
+      {
+        q: 'When does the cell actually duplicate its DNA?',
+        options: ['Interphase (S phase)', 'Prophase', 'Metaphase', 'Telophase'],
+        answer: 0,
+        why: 'DNA replication happens before mitosis begins, during the S phase of Interphase.'
+      },
+      {
+        q: 'How do animal cells physically split the cytoplasm during Cytokinesis?',
+        options: ['By building a rigid cell plate', 'By pinching inward with a cleavage furrow', 'By dissolving the plasma membrane', 'By fusing two nuclei together'],
+        answer: 1,
+        why: 'Animal cells use a contractile actin ring to pinch a cleavage furrow; plant cells build a cell plate.'
+      }
+    ];
+
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smoothstep = (e0, e1, x) => {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const easeInOutCubic = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+    let simT = 0;
+    let playing = true;
+    let speed = 1;
+    let showLabels = true;
+    let lastFrameTime = null;
+    let ambientTime = 0;
+    let currentStageIdx = -1;
+
+    const VESICLES = Array.from({ length: 24 }, (_, i) => {
+      const a = (i / 24) * Math.PI * 2 + (i % 3) * 0.21;
+      const dist = 0.55 + ((i * 37) % 38) / 100;
+      const side = i % 2 === 0 ? -1 : 1;
+      return {
+        side,
+        dx: side * (0.25 + ((i * 19) % 55) / 100),
+        dy: Math.sin(a) * dist * 0.85,
+        r: 2.2 + (i % 4) * 0.9,
+        phase: i * 0.9
+      };
+    });
+
+    const canvas = document.getElementById('mitosisCanvas');
+    const ctx = canvas.getContext('2d');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const playIcon = document.getElementById('playIcon');
+    const playLabel = document.getElementById('playLabel');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const labelsToggle = document.getElementById('labelsToggle');
+    const timelineSlider = document.getElementById('timelineSlider');
+    const phasePills = Array.from(document.querySelectorAll('.phase-pill'));
+    const speedBtns = Array.from(document.querySelectorAll('.speed-btn'));
+    const quizToggleBtn = document.getElementById('quizToggleBtn');
+    const quizPanel = document.getElementById('quizPanel');
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+      document.documentElement.classList.add('light');
+      themeToggleBtn.textContent = '🌙 Dark';
+    }
+
+    themeToggleBtn.addEventListener('click', () => {
+      const isLight = document.documentElement.classList.toggle('light');
+      themeToggleBtn.textContent = isLight ? '🌙 Dark' : '☀ Light';
+      draw();
+    });
+
+    function getThemeColors() {
+      const isLight = document.documentElement.classList.contains('light');
+      return {
+        isLight,
+        stageBg: isLight ? '#f4f7fb' : '#0f1422',
+        gridDot: isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.05)',
+        fg: isLight ? '#0f172a' : '#f1f5f9',
+        primary: isLight ? '#0284c7' : '#38bdf8',
+        cellFill: isLight ? 'rgba(56, 189, 248, 0.11)' : 'rgba(56, 189, 248, 0.12)',
+        cellFillInner: isLight ? 'rgba(255, 255, 255, 0.65)' : 'rgba(30, 41, 59, 0.48)',
+        membrane: isLight ? '#0284c7' : '#38bdf8',
+        membraneGlow: isLight ? 'rgba(2, 132, 199, 0.16)' : 'rgba(56, 189, 248, 0.22)',
+        nucleusFill: isLight ? 'rgba(99, 102, 241, 0.12)' : 'rgba(129, 140, 248, 0.16)',
+        nucleusStroke: isLight ? '#4f46e5' : '#818cf8',
+        nucleolus: isLight ? 'rgba(79, 70, 229, 0.28)' : 'rgba(165, 180, 252, 0.28)',
+        spindle: isLight ? 'rgba(100, 116, 139, 0.45)' : 'rgba(203, 213, 225, 0.36)',
+        spindleActive: isLight ? 'rgba(14, 116, 144, 0.65)' : 'rgba(125, 211, 252, 0.58)',
+        centrosome: isLight ? '#d97706' : '#fbbf24',
+        centromere: isLight ? '#0f172a' : '#ffffff',
+        equator: isLight ? 'rgba(100, 116, 139, 0.35)' : 'rgba(148, 163, 184, 0.35)',
+        furrowRing: isLight ? '#e11d48' : '#fb7185',
+        vesicle: isLight ? 'rgba(14, 165, 233, 0.18)' : 'rgba(125, 211, 252, 0.16)',
+        labelBg: isLight ? 'rgba(255, 255, 255, 0.92)' : 'rgba(15, 23, 42, 0.88)',
+        labelBorder: isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.16)',
+        labelLine: isLight ? 'rgba(51, 65, 85, 0.6)' : 'rgba(203, 213, 225, 0.55)'
+      };
+    }
+
+    function buildCellPath(ctx, cx, cy, d, R, furrow) {
+      ctx.beginPath();
+      if (d < 0.8) {
+        ctx.arc(cx, cy, R, 0, Math.PI * 2);
+        return;
+      }
+      const cL = cx - d;
+      const cR = cx + d;
+      const ratio = clamp(d / R, 0, 1);
+      const sinOff = clamp(furrow * ratio, 0, 0.999);
+      const angOff = Math.asin(sinOff);
+
+      const rTop = -Math.PI / 2 - angOff;
+      const rBot = Math.PI / 2 + angOff;
+      const lBot = Math.PI / 2 - angOff;
+      const lTop = -Math.PI / 2 + angOff;
+
+      const rTopX = cR + R * Math.cos(rTop), rTopY = cy + R * Math.sin(rTop);
+      const rBotX = cR + R * Math.cos(rBot), rBotY = cy + R * Math.sin(rBot);
+      const lBotX = cL + R * Math.cos(lBot), lBotY = cy + R * Math.sin(lBot);
+      const lTopX = cL + R * Math.cos(lTop), lTopY = cy + R * Math.sin(lTop);
+
+      const yNeck = R * (1 - furrow * 0.97);
+      const h = Math.max(0, rTopX - cx) * 0.52;
+
+      const tRTopX = -Math.sin(rTop), tRTopY = Math.cos(rTop);
+      const tRBotX = -Math.sin(rBot), tRBotY = Math.cos(rBot);
+      const tLBotX = -Math.sin(lBot), tLBotY = Math.cos(lBot);
+      const tLTopX = -Math.sin(lTop), tLTopY = Math.cos(lTop);
+
+      ctx.moveTo(cx, cy - yNeck);
+      ctx.bezierCurveTo(cx + h, cy - yNeck, rTopX - tRTopX * h, rTopY - tRTopY * h, rTopX, rTopY);
+      ctx.arc(cR, cy, R, rTop, rBot, false);
+      ctx.bezierCurveTo(rBotX + tRBotX * h, rBotY + tRBotY * h, cx + h, cy + yNeck, cx, cy + yNeck);
+      ctx.bezierCurveTo(cx - h, cy + yNeck, lBotX - tLBotX * h, lBotY - tLBotY * h, lBotX, lBotY);
+      ctx.arc(cL, cy, R, lBot, lTop, false);
+      ctx.bezierCurveTo(lTopX + tLTopX * h, lTopY + tLTopY * h, cx - h, cy - yNeck, cx, cy - yNeck);
+      ctx.closePath();
+    }
+
+    function drawSingleCellShape(ctx, cx, cy, d, R, furrow, theme) {
+      const grad = ctx.createRadialGradient(cx, cy - 30, 15, cx, cy, R + d + 40);
+      grad.addColorStop(0, theme.cellFillInner);
+      grad.addColorStop(1, theme.cellFill);
+      ctx.save();
+      buildCellPath(ctx, cx, cy, d, R, furrow);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = theme.membraneGlow;
+      ctx.stroke();
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = theme.membrane;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawCircleCell(ctx, cx, cy, R, theme) {
+      const grad = ctx.createRadialGradient(cx - 18, cy - 22, 10, cx, cy, R);
+      grad.addColorStop(0, theme.cellFillInner);
+      grad.addColorStop(1, theme.cellFill);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = theme.membraneGlow;
+      ctx.stroke();
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = theme.membrane;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawCentrosome(ctx, x, y, angle, asterAlpha, theme) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      if (asterAlpha > 0.02) {
+        ctx.strokeStyle = theme.centrosome;
+        ctx.globalAlpha = asterAlpha * 0.5;
+        ctx.lineWidth = 1.25;
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          const len = 13 + (i % 2) * 5;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 5, Math.sin(a) * 5);
+          ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 0.25;
+      ctx.fillStyle = theme.centrosome;
+      ctx.beginPath();
+      ctx.arc(0, 0, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = theme.centrosome;
+      ctx.beginPath();
+      ctx.roundRect(-6, -2.5, 9, 4.2, 1.8);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(-1.5, -6.5, 4.2, 9, 1.8);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawNuclearEnvelope(ctx, x, y, r, intactness, nucleolusAlpha, theme) {
+      if (intactness <= 0.01) return;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = intactness * 0.9;
+      ctx.fillStyle = theme.nucleusFill;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      if (nucleolusAlpha > 0.02) {
+        ctx.globalAlpha = nucleolusAlpha;
+        ctx.fillStyle = theme.nucleolus;
+        ctx.beginPath();
+        ctx.arc(r * 0.22, -r * 0.18, r * 0.24, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = theme.nucleusStroke;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      if (intactness >= 0.96) {
+        ctx.globalAlpha = 0.92;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        const pieces = 14;
+        const arcSpan = (Math.PI * 2) / pieces;
+        const drift = (1 - intactness) * 18;
+        ctx.globalAlpha = intactness * 0.9;
+        for (let i = 0; i < pieces; i++) {
+          const mid = i * arcSpan + 0.15;
+          const half = arcSpan * 0.34 * Math.max(0.25, intactness);
+          const rr = r + drift * (0.6 + (i % 3) * 0.25);
+          ctx.beginPath();
+          ctx.arc(0, 0, rr, mid - half, mid + half);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawChromatinStrand(ctx, cx, cy, radius, chr, alpha, phaseTime) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.globalAlpha = alpha * 0.88;
+      ctx.strokeStyle = chr.color;
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const pts = 26;
+      ctx.beginPath();
+      for (let i = 0; i <= pts; i++) {
+        const u = i / pts;
+        const ang = chr.seed + u * Math.PI * 2.4 + Math.sin(phaseTime * 0.7 + chr.seed) * 0.12;
+        const rad = radius * (0.22 + 0.58 * Math.sin(u * Math.PI * 1.65 + chr.seed) * 0.5 + 0.28);
+        const wobble = Math.sin(u * 11 + chr.seed * 2 + phaseTime * 0.9) * 5;
+        const px = Math.cos(ang) * (rad + wobble);
+        const py = Math.sin(ang) * (rad + wobble) * 0.88;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawChromatid(ctx, x, y, rot, armLen, color, lightColor, bendX, centromereColor, alpha) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.globalAlpha = alpha;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 7.4;
+      ctx.beginPath();
+      ctx.moveTo(bendX, -armLen);
+      ctx.quadraticCurveTo(0, -armLen * 0.3, 0, 0);
+      ctx.quadraticCurveTo(0, armLen * 0.3, bendX, armLen);
+      ctx.stroke();
+      ctx.strokeStyle = lightColor;
+      ctx.lineWidth = 2.1;
+      ctx.globalAlpha = alpha * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(bendX * 0.92, -armLen * 0.86);
+      ctx.quadraticCurveTo(0, -armLen * 0.26, 0, 0);
+      ctx.quadraticCurveTo(0, armLen * 0.26, bendX * 0.92, armLen * 0.86);
+      ctx.stroke();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = centromereColor;
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawXChromosome(ctx, x, y, rot, armLen, chr, theme, alpha) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.globalAlpha = alpha;
+      ctx.lineCap = 'round';
+      const spread = armLen * 0.44;
+      ctx.strokeStyle = chr.color;
+      ctx.lineWidth = 7.2;
+      ctx.beginPath();
+      ctx.moveTo(-spread, -armLen);
+      ctx.quadraticCurveTo(-2.5, -armLen * 0.2, -2.5, 0);
+      ctx.quadraticCurveTo(-2.5, armLen * 0.2, -spread, armLen);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(spread, -armLen);
+      ctx.quadraticCurveTo(2.5, -armLen * 0.2, 2.5, 0);
+      ctx.quadraticCurveTo(2.5, armLen * 0.2, spread, armLen);
+      ctx.stroke();
+      ctx.strokeStyle = chr.lightColor;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = alpha * 0.55;
+      ctx.beginPath();
+      ctx.moveTo(-spread * 0.9, -armLen * 0.84);
+      ctx.quadraticCurveTo(-2.5, -armLen * 0.18, -2.5, 0);
+      ctx.quadraticCurveTo(-2.5, armLen * 0.18, -spread * 0.9, armLen * 0.84);
+      ctx.moveTo(spread * 0.9, -armLen * 0.84);
+      ctx.quadraticCurveTo(2.5, -armLen * 0.18, 2.5, 0);
+      ctx.quadraticCurveTo(2.5, armLen * 0.18, spread * 0.9, armLen * 0.84);
+      ctx.stroke();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = theme.centromere;
+      ctx.strokeStyle = chr.color;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawCallout(ctx, anchorX, anchorY, boxX, boxY, text, alpha, theme) {
+      if (alpha <= 0.04 || !showLabels) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      const padX = 8;
+      const h = 23;
+      const w = ctx.measureText(text).width + padX * 2;
+      const rx = clamp(boxX - w / 2, 8, 800 - w - 8);
+      const ry = clamp(boxY - h / 2, 8, 440 - h - 8);
+      const nearX = clamp(anchorX, rx + 6, rx + w - 6);
+      const nearY = anchorY < ry ? ry : (anchorY > ry + h ? ry + h : ry + h / 2);
+      ctx.strokeStyle = theme.labelLine;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(anchorX, anchorY);
+      ctx.lineTo(nearX, nearY);
+      ctx.stroke();
+      ctx.fillStyle = theme.primary;
+      ctx.beginPath();
+      ctx.arc(anchorX, anchorY, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = theme.labelBg;
+      ctx.strokeStyle = theme.labelBorder;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(rx, ry, w, h, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = theme.fg;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, rx + w / 2, ry + h / 2 + 0.5);
+      ctx.restore();
+    }
+
+    function draw() {
+      const theme = getThemeColors();
+      const dpr = window.devicePixelRatio || 1;
+      const W = 800, H = 440;
+      if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+      }
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = theme.stageBg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = theme.gridDot;
+      for (let gx = 20; gx < W; gx += 28) {
+        for (let gy = 20; gy < H; gy += 28) {
+          ctx.beginPath();
+          ctx.arc(gx, gy, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      const cx = 400, cy = 222;
+      const t = clamp(simT, 0, 6);
+      const pPro = easeInOutCubic(clamp(t - 1, 0, 1));
+      const pMeta = easeInOutCubic(clamp(t - 2, 0, 1));
+      const pAna = easeInOutCubic(clamp(t - 3, 0, 1));
+      const pTelo = easeInOutCubic(clamp(t - 4, 0, 1));
+
+      let d = 0, R = 156, furrow = 0;
+      const splitThreshold = 5.55;
+      if (t < 3) {
+        d = 0;
+        R = 156 + Math.sin(ambientTime * 1.4) * 1.2;
+      } else if (t < 4) {
+        d = lerp(0, 88, pAna);
+        R = lerp(156, 138, pAna);
+      } else if (t < 5) {
+        d = lerp(88, 118, pTelo);
+        R = lerp(138, 126, pTelo);
+        furrow = lerp(0, 0.56, smoothstep(4.15, 5.0, t));
+      } else if (t <= splitThreshold) {
+        const u = easeInOutCubic((t - 5) / (splitThreshold - 5));
+        d = lerp(118, 126, u);
+        R = 126;
+        furrow = lerp(0.56, 1.0, u);
+      } else {
+        const u = easeInOutCubic((t - splitThreshold) / (6 - splitThreshold));
+        d = lerp(126, 182, u);
+        R = 126;
+        furrow = 1.0;
+      }
+
+      const isSeparated = t > splitThreshold;
+      if (!isSeparated) {
+        drawSingleCellShape(ctx, cx, cy, d, R, furrow, theme);
+      } else {
+        drawCircleCell(ctx, cx - d, cy, R, theme);
+        drawCircleCell(ctx, cx + d, cy, R, theme);
+      }
+
+      ctx.save();
+      ctx.fillStyle = theme.vesicle;
+      for (const v of VESICLES) {
+        const vx = (v.side < 0 ? (cx - d) : (cx + d)) + v.dx * (R * 0.78) + Math.cos(ambientTime * 0.8 + v.phase) * 3;
+        const vy = cy + v.dy * (R * 0.78) + Math.sin(ambientTime * 0.9 + v.phase) * 3;
+        ctx.beginPath();
+        ctx.arc(vx, vy, v.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      const equatorAlpha = smoothstep(2.15, 2.6, t) * (1 - smoothstep(3.05, 3.35, t));
+      if (equatorAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = equatorAlpha;
+        ctx.strokeStyle = theme.equator;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - R + 12);
+        ctx.lineTo(cx, cy + R - 12);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      let c1x, c1y, c2x, c2y;
+      if (t < 1) {
+        const dup = smoothstep(0.15, 0.95, t);
+        const startX = 128 * Math.sin(0.30);
+        const startY = 104 * Math.cos(0.30);
+        c1x = lerp(cx - 8, cx - startX, dup);
+        c1y = lerp(cy - 104, cy - startY, dup);
+        c2x = lerp(cx + 8, cx + startX, dup);
+        c2y = lerp(cy - 104, cy - startY, dup);
+      } else if (t < 2) {
+        const a1 = lerp(-Math.PI / 2 - 0.30, -Math.PI, pPro);
+        const a2 = lerp(-Math.PI / 2 + 0.30, 0, pPro);
+        c1x = cx + Math.cos(a1) * 128;
+        c1y = cy + Math.sin(a1) * 104;
+        c2x = cx + Math.cos(a2) * 128;
+        c2y = cy + Math.sin(a2) * 104;
+      } else if (t <= 5) {
+        c1x = cx - (d + R - 28);
+        c1y = cy;
+        c2x = cx + (d + R - 28);
+        c2y = cy;
+      } else {
+        const settle = smoothstep(5.0, 5.95, t);
+        const angL = lerp(Math.PI, Math.PI * 1.42, settle);
+        const angR = lerp(0, -Math.PI * 0.42, settle);
+        const rad = lerp(R - 28, 86, settle);
+        c1x = (cx - d) + Math.cos(angL) * rad;
+        c1y = cy + Math.sin(angL) * rad;
+        c2x = (cx + d) + Math.cos(angR) * rad;
+        c2y = cy + Math.sin(angR) * rad;
+      }
+
+      const chromStates = CHROMOSOMES.map((chr, idx) => {
+        const tension = smoothstep(2.55, 2.98, t) * (1 - smoothstep(3.0, 3.1, t));
+        const jitterX = tension * Math.sin(ambientTime * 16 + idx * 1.7) * 2.4;
+        const xSingle = lerp(chr.proX, cx, pMeta) + jitterX;
+        const ySingle = lerp(chr.proY, chr.metaY, pMeta);
+        const rotSingle = lerp(chr.proRot, 0, pMeta);
+        const leftNucX = cx - d + 8;
+        const rightNucX = cx + d - 8;
+        const targetY = cy + (idx - 1.5) * 27;
+        const leftTargetX = lerp(cx - 2.5, leftNucX - 6 + (idx % 2) * 12, pAna);
+        const rightTargetX = lerp(cx + 2.5, rightNucX + 6 - (idx % 2) * 12, pAna);
+        const gather = smoothstep(4.0, 4.7, t);
+        const xL = lerp(leftTargetX, cx - d, gather * 0.45);
+        const xR = lerp(rightTargetX, cx + d, gather * 0.45);
+        const yL = lerp(chr.metaY, targetY, smoothstep(3.15, 4.2, t));
+        return { chr, xSingle, ySingle, rotSingle, xL, xR, yL, yR: yL };
+      });
+
+      const spindleGrow = smoothstep(1.25, 2.15, t);
+      const spindleAlpha = spindleGrow * (1 - smoothstep(4.05, 4.75, t));
+      if (spindleAlpha > 0.01) {
+        ctx.save();
+        ctx.strokeStyle = theme.spindle;
+        ctx.lineWidth = 1.25;
+        ctx.globalAlpha = spindleAlpha * 0.72;
+        for (const arch of [-96, -54, 54, 96]) {
+          ctx.beginPath();
+          ctx.moveTo(c1x, c1y);
+          ctx.quadraticCurveTo(cx, cy + arch * spindleGrow, c2x, c2y);
+          ctx.stroke();
+        }
+        const attach = smoothstep(1.65, 2.25, t);
+        if (attach > 0.01) {
+          ctx.strokeStyle = theme.spindleActive;
+          ctx.lineWidth = 1.6;
+          ctx.globalAlpha = spindleAlpha * attach * 0.9;
+          for (const st of chromStates) {
+            ctx.beginPath();
+            if (t < 3.0) {
+              ctx.moveTo(c1x, c1y);
+              ctx.lineTo(lerp(c1x, st.xSingle - 4, attach), lerp(c1y, st.ySingle, attach));
+              ctx.moveTo(c2x, c2y);
+              ctx.lineTo(lerp(c2x, st.xSingle + 4, attach), lerp(c2y, st.ySingle, attach));
+            } else {
+              ctx.moveTo(c1x, c1y);
+              ctx.lineTo(st.xL, st.yL);
+              ctx.moveTo(c2x, c2y);
+              ctx.lineTo(st.xR, st.yR);
+            }
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      const origNucIntact = 1 - smoothstep(1.22, 1.92, t);
+      const origNucleolus = 1 - smoothstep(0.95, 1.45, t);
+      if (origNucIntact > 0.01) drawNuclearEnvelope(ctx, cx, cy, 80, origNucIntact, origNucleolus, theme);
+
+      const newNucIntact = smoothstep(4.2, 4.98, t);
+      const newNucleolus = smoothstep(4.65, 5.2, t);
+      if (newNucIntact > 0.01) {
+        drawNuclearEnvelope(ctx, cx - d, cy, 62, newNucIntact, newNucleolus, theme);
+        drawNuclearEnvelope(ctx, cx + d, cy, 62, newNucIntact, newNucleolus, theme);
+      }
+
+      const earlyChromatinAlpha = 1 - smoothstep(1.05, 1.55, t);
+      const xChromAlpha = smoothstep(1.1, 1.55, t);
+      const decondense = smoothstep(4.25, 4.92, t);
+      const lateChromatinAlpha = smoothstep(4.35, 4.95, t);
+
+      if (earlyChromatinAlpha > 0.01) {
+        for (const chr of CHROMOSOMES) drawChromatinStrand(ctx, cx, cy, 64, chr, earlyChromatinAlpha, ambientTime);
+      }
+      if (t < 3.0) {
+        if (xChromAlpha > 0.01) {
+          for (const st of chromStates) drawXChromosome(ctx, st.xSingle, st.ySingle, st.rotSingle, st.chr.arm, st.chr, theme, xChromAlpha);
+        }
+      } else {
+        const rodAlpha = 1 - decondense;
+        if (rodAlpha > 0.01) {
+          const sweep = smoothstep(3.0, 3.38, t);
+          const relax = smoothstep(4.0, 4.6, t);
+          for (const st of chromStates) {
+            const bendAnaphase = lerp(-st.chr.arm * 0.44, st.chr.arm * 0.82, sweep);
+            const bendMag = lerp(bendAnaphase, st.chr.arm * 0.35, relax);
+            drawChromatid(ctx, st.xL, st.yL, 0, st.chr.arm, st.chr.color, st.chr.lightColor, bendMag, theme.centromere, rodAlpha);
+            drawChromatid(ctx, st.xR, st.yR, 0, st.chr.arm, st.chr.color, st.chr.lightColor, -bendMag, theme.centromere, rodAlpha);
+          }
+        }
+      }
+      if (lateChromatinAlpha > 0.01) {
+        for (const chr of CHROMOSOMES) {
+          drawChromatinStrand(ctx, cx - d, cy, 48, chr, lateChromatinAlpha, ambientTime);
+          drawChromatinStrand(ctx, cx + d, cy, 48, chr, lateChromatinAlpha, ambientTime + 1.2);
+        }
+      }
+
+      const asterAlpha = smoothstep(0.6, 1.4, t) * (1 - smoothstep(4.5, 5.4, t));
+      drawCentrosome(ctx, c1x, c1y, ambientTime * 0.25, asterAlpha, theme);
+      drawCentrosome(ctx, c2x, c2y, -ambientTime * 0.25, asterAlpha, theme);
+
+      const ringAlpha = smoothstep(4.35, 4.85, t) * (1 - smoothstep(5.45, 5.65, t));
+      if (ringAlpha > 0.01 && !isSeparated) {
+        const yNeck = R * (1 - furrow * 0.97);
+        ctx.save();
+        ctx.globalAlpha = ringAlpha * 0.9;
+        ctx.strokeStyle = theme.furrowRing;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 10, Math.max(4, yNeck), 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const lblInter = 1 - smoothstep(0.8, 1.15, t);
+      const lblPro = smoothstep(1.15, 1.4, t) * (1 - smoothstep(1.85, 2.1, t));
+      const lblMeta = smoothstep(2.15, 2.4, t) * (1 - smoothstep(2.85, 3.1, t));
+      const lblAna = smoothstep(3.15, 3.4, t) * (1 - smoothstep(3.85, 4.1, t));
+      const lblTelo = smoothstep(4.15, 4.4, t) * (1 - smoothstep(4.85, 5.1, t));
+      const lblCyto = smoothstep(5.15, 5.45, t);
+
+      drawCallout(ctx, cx - 58, cy - 54, 150, 88, 'Nuclear Envelope', lblInter, theme);
+      drawCallout(ctx, cx + 22, cy + 12, 645, 190, 'Loose Chromatin (Copied DNA)', lblInter, theme);
+      drawCallout(ctx, c2x + 6, c2y, 625, 92, 'Duplicated Centrosomes', lblInter, theme);
+      drawCallout(ctx, cx - 148, cy + 50, 130, 352, 'Plasma Membrane', lblInter, theme);
+
+      drawCallout(ctx, chromStates[0].xSingle - 8, chromStates[0].ySingle - 10, 160, 88, 'Condensed X-Chromosomes', lblPro, theme);
+      drawCallout(ctx, cx + 78, cy - 35, 650, 108, 'Dissolving Nuclear Envelope', lblPro, theme);
+      drawCallout(ctx, c1x, c1y + 10, 128, 345, 'Centrosome Moving to Pole', lblPro, theme);
+      drawCallout(ctx, lerp(c2x, cx, 0.35), cy + 54, 655, 355, 'Growing Spindle Fibers', lblPro, theme);
+
+      drawCallout(ctx, cx, cy - R + 16, cx, 32, 'Metaphase Plate (Equator)', lblMeta, theme);
+      drawCallout(ctx, chromStates[1].xSingle + 4, chromStates[1].ySingle, 650, 140, 'Sister Chromatids at Centromere', lblMeta, theme);
+      drawCallout(ctx, lerp(c1x, cx, 0.45), lerp(c1y, chromStates[2].ySingle, 0.45), 145, 355, 'Kinetochore Spindle Fibers', lblMeta, theme);
+
+      drawCallout(ctx, chromStates[0].xL, chromStates[0].yL - 10, 195, 48, 'Sister Chromatids Pulled Apart', lblAna, theme);
+      drawCallout(ctx, chromStates[1].xR + 4, chromStates[1].yR, 645, 48, 'V-Shaped Daughter Chromosomes', lblAna, theme);
+      drawCallout(ctx, cx, cy + R - 4, cx, 410, 'Cell Elongates as Polar Fibers Push', lblAna, theme);
+
+      drawCallout(ctx, cx - d, cy - 62, 195, 52, 'Two New Nuclear Envelopes', lblTelo, theme);
+      drawCallout(ctx, cx + d + 12, cy + 8, 665, 385, 'Chromosomes Decondensing', lblTelo, theme);
+      drawCallout(ctx, cx, cy - R * (1 - furrow * 0.97), cx, 44, 'Cleavage Furrow Forming', lblTelo, theme);
+
+      if (!isSeparated) {
+        drawCallout(ctx, cx, cy - 18, cx, 42, 'Contractile Ring Pinching', lblCyto, theme);
+      } else {
+        const doneAlpha = smoothstep(5.6, 5.88, t);
+        drawCallout(ctx, cx - d, cy - R, cx - d, 42, 'Daughter Cell 1 (2n = 4)', doneAlpha, theme);
+        drawCallout(ctx, cx + d, cy - R, cx + d, 42, 'Daughter Cell 2 (2n = 4)', doneAlpha, theme);
+        drawCallout(ctx, cx, cy + 16, cx, 408, 'Two Genetically Identical Diploid Cells!', doneAlpha, theme);
+      }
+
+      ctx.restore();
+    }
+
+    function getStageIndex(t) { return Math.min(5, Math.floor(clamp(t, 0, 5.999))); }
+
+    function updateStageUI(force = false) {
+      const idx = getStageIndex(simT);
+      timelineSlider.value = Math.round(simT * 100);
+      if (idx === currentStageIdx && !force) return;
+      currentStageIdx = idx;
+      const stage = STAGES[idx];
+      document.getElementById('stageBadge').textContent = `Stage ${idx + 1} of 6`;
+      document.getElementById('stageTitle').textContent = stage.name;
+      document.getElementById('mnemonicPill').textContent = stage.mnemonic;
+      document.getElementById('stageSummary').textContent = stage.summary;
+      document.getElementById('stageBullets').innerHTML = stage.bullets.map(b => `<li>${b}</li>`).join('');
+      document.getElementById('statCells').textContent = stage.stats.cells;
+      document.getElementById('statChromosomes').textContent = stage.stats.chromosomes;
+      document.getElementById('statDNA').textContent = stage.stats.dna;
+      document.getElementById('statNucleus').textContent = stage.stats.nucleus;
+      phasePills.forEach((pill, i) => { pill.dataset.active = String(i === idx); });
+    }
+
+    function updatePlayButton() {
+      playIcon.textContent = playing ? '⏸' : '▶';
+      playLabel.textContent = playing ? 'Pause' : (simT >= 5.98 ? 'Replay' : 'Play');
+    }
+
+    function updateSpeedButtons() {
+      speedBtns.forEach(btn => {
+        const active = parseFloat(btn.dataset.speed) === speed;
+        btn.style.background = active ? 'var(--primary)' : 'transparent';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--muted-foreground)';
+      });
+    }
+
+    function tick(now) {
+      if (lastFrameTime === null) lastFrameTime = now;
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+      ambientTime += dt;
+      if (playing) {
+        simT += dt * 0.22 * speed;
+        if (simT >= 6.0) {
+          simT = 6.0;
+          playing = false;
+          updatePlayButton();
+        }
+        updateStageUI();
+      }
+      draw();
+      requestAnimationFrame(tick);
+    }
+
+    playPauseBtn.addEventListener('click', () => {
+      if (!playing && simT >= 5.98) simT = 0;
+      playing = !playing;
+      updatePlayButton();
+    });
+    restartBtn.addEventListener('click', () => {
+      simT = 0;
+      playing = true;
+      updateStageUI(true);
+      updatePlayButton();
+    });
+    prevBtn.addEventListener('click', () => {
+      simT = Math.max(0, getStageIndex(simT) - 1) + 0.02;
+      updateStageUI(true);
+      draw();
+    });
+    nextBtn.addEventListener('click', () => {
+      simT = Math.min(5, getStageIndex(simT) + 1) + 0.02;
+      updateStageUI(true);
+      draw();
+    });
+    phasePills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        const idx = parseInt(pill.dataset.phase, 10);
+        simT = idx === 5 ? 5.65 : idx + 0.05;
+        updateStageUI(true);
+        draw();
+      });
+    });
+    timelineSlider.addEventListener('input', () => {
+      simT = parseFloat(timelineSlider.value) / 100;
+      playing = false;
+      updatePlayButton();
+      updateStageUI();
+      draw();
+    });
+    labelsToggle.addEventListener('change', () => {
+      showLabels = labelsToggle.checked;
+      draw();
+    });
+    speedBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        speed = parseFloat(btn.dataset.speed);
+        updateSpeedButtons();
+      });
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') return;
+      if (e.code === 'Space') { e.preventDefault(); playPauseBtn.click(); }
+      else if (e.code === 'ArrowRight') nextBtn.click();
+      else if (e.code === 'ArrowLeft') prevBtn.click();
+    });
+    window.addEventListener('resize', draw);
+
+    const quizAnswers = new Array(QUIZ.length).fill(null);
+    function renderQuiz() {
+      const list = document.getElementById('quizList');
+      const answeredCount = quizAnswers.filter(a => a !== null).length;
+      const correctCount = quizAnswers.filter((a, i) => a === QUIZ[i].answer).length;
+      document.getElementById('quizScore').textContent =
+        answeredCount === 0 ? `0 / ${QUIZ.length} answered` : `${correctCount} / ${answeredCount} correct`;
+      list.innerHTML = QUIZ.map((item, qi) => {
+        const chosen = quizAnswers[qi];
+        const optionsHtml = item.options.map((opt, oi) => {
+          let cls = 'quiz-opt';
+          if (chosen !== null) {
+            if (oi === item.answer) cls += ' correct';
+            else if (oi === chosen) cls += ' wrong';
+            else cls += ' dimmed';
+          }
+          return `<button type="button" data-q="${qi}" data-o="${oi}" class="${cls}">${opt}</button>`;
+        }).join('');
+        const fb = chosen !== null
+          ? `<p class="quiz-feedback ${chosen === item.answer ? 'ok' : 'no'}">${chosen === item.answer ? '✓ Correct! ' : '✗ Not quite. '}${item.why}</p>`
+          : '';
+        return `<div class="quiz-card"><p class="quiz-q">${qi + 1}. ${item.q}</p><div class="quiz-opts">${optionsHtml}</div>${fb}</div>`;
+      }).join('');
+      list.querySelectorAll('.quiz-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const qi = parseInt(btn.dataset.q, 10);
+          const oi = parseInt(btn.dataset.o, 10);
+          if (quizAnswers[qi] !== null) return;
+          quizAnswers[qi] = oi;
+          renderQuiz();
+        });
+      });
+    }
+
+    quizToggleBtn.addEventListener('click', () => {
+      const hidden = quizPanel.classList.toggle('hidden');
+      quizToggleBtn.textContent = hidden ? 'Quick Quiz (5)' : 'Hide Quiz';
+      if (!hidden) quizPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    document.getElementById('quizResetBtn').addEventListener('click', () => {
+      quizAnswers.fill(null);
+      renderQuiz();
+    });
+
+    updateSpeedButtons();
+    updatePlayButton();
+    updateStageUI(true);
+    renderQuiz();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
